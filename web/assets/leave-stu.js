@@ -100,13 +100,18 @@
 
   function render(s, leaves, msg) {
     var today = ymd(new Date());
+    var driveUrl = /^https:\/\/(drive|docs)\.google\.com\/[^\s<>"'\\]*$/.test(info.formUrl || '') ? info.formUrl : '';   // ตรวจซ้ำฝั่งหน้าเว็บ แสดงเฉพาะลิงก์ Google
     app.innerHTML = head('<p class="muted" id="who">' + esc(s.course.code) + ' กลุ่ม ' + esc(s.course.section) + ' — ' + esc(s.course.name) + '<br><b>' + esc(s.name) + '</b> (' + esc(s.stdId) + ')</p>') +
       (msg ? '<div class="callout good" id="okMsg">' + esc(msg) + '</div>' : '') +
       '<div id="attBox"></div>' +
       (info.notice ? '<section class="callout" id="notice" style="white-space:pre-wrap"><b>คำชี้แจงการลา</b>\n' + esc(info.notice) + '</section>' : '') +
       '<section class="card stack" id="formCard"><h3>ใบลาใหม่</h3>' +
       '<div class="row sp"><span class="small muted">1) ดาวน์โหลดแบบฟอร์ม กรอกให้ครบ แล้วถ่ายรูป/สแกนเป็นไฟล์  2) แนบไฟล์ด้านล่างแล้วกดส่ง</span>' +
-      (info.hasForm ? '<button class="btn sm" type="button" id="dlForm">ดาวน์โหลดแบบฟอร์มการลา</button>' : '<span class="pill warn" id="noForm">ยังไม่มีแบบฟอร์มในระบบ</span>') + '</div>' +
+      '<div class="row" id="formBtns">' +
+      (driveUrl ? '<a class="btn sm primary" id="driveForm" href="' + esc(driveUrl) + '" target="_blank" rel="noopener noreferrer">เปิดแบบฟอร์มใน Google Drive</a>' : '') +
+      (info.hasForm ? '<button class="btn sm" type="button" id="dlForm">ดาวน์โหลดแบบฟอร์มการลา</button>' : '') +
+      (!driveUrl && !info.hasForm ? '<span class="pill warn" id="noForm">ยังไม่มีแบบฟอร์มในระบบ</span>' : '') + '</div></div>' +
+      (driveUrl ? '<p class="small muted" id="driveHelp">โหลดไม่ได้บนมือถือ? ถ้าเปิดลิงก์จากแอป LINE/Facebook ให้กด ⋮ แล้วเลือก “เปิดในเบราว์เซอร์” (Chrome/Safari) หรือเปิดด้วยแอป Google Drive</p>' : '') +
       '<div class="field"><span class="lbl">ชนิดการลา</span><div class="row">' +
       '<label class="pill acc" style="cursor:pointer"><input type="radio" name="lvType" value="sick" checked style="accent-color:var(--accent)"> ลาป่วย</label>' +
       '<label class="pill acc" style="cursor:pointer"><input type="radio" name="lvType" value="personal" style="accent-color:var(--accent)"> ลากิจ</label></div></div>' +

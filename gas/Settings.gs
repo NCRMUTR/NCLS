@@ -20,7 +20,8 @@ var SETTING_DEFS = [
   { key: 'pin_lock_min', label: 'ล็อกกี่นาที', group: 'PIN นักศึกษา', type: 'int', min: 1, max: 120, def: '15' },
   { key: 'leave_past_days', label: 'ส่งใบลาย้อนหลังได้ไม่เกินกี่วัน', group: 'ใบลา', type: 'int', min: 0, max: 60, def: '14' },
   { key: 'leave_future_days', label: 'ส่งใบลาล่วงหน้าได้ไม่เกินกี่วัน', group: 'ใบลา', type: 'int', min: 0, max: 180, def: '30' },
-  { key: 'leave_notice', label: 'คำชี้แจงการลา (แสดงให้นักศึกษาอ่านก่อนส่งใบลา)', group: 'ใบลา', type: 'text', max: 1500, def: '' }
+  { key: 'leave_notice', label: 'คำชี้แจงการลา (แสดงให้นักศึกษาอ่านก่อนส่งใบลา)', group: 'ใบลา', type: 'text', max: 1500, def: '' },
+  { key: 'leave_form_url', label: 'ลิงก์แบบฟอร์มใบลาใน Google Drive (ให้นักศึกษากดเปิดบนมือถือ)', group: 'ใบลา', type: 'url', max: 500, def: '' }
 ];
 
 var Settings = (function () {
@@ -86,6 +87,13 @@ var Settings = (function () {
       var t = String(value === undefined || value === null ? '' : value).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
       if (t.length > d.max) throw U.E('E_SETTING', { key: d.key, max: d.max });
       return t;
+    }
+    if (d.type === 'url') {
+      /* ลิงก์ Google Drive/Docs เท่านั้น (https) — กันลิงก์แปลก/javascript: ที่จะแสดงเป็นปุ่มให้นักศึกษา · ว่าง = ไม่ใช้ */
+      var u = String(value === undefined || value === null ? '' : value).trim();
+      if (u === '') return '';
+      if (u.length > d.max || !/^https:\/\/(drive|docs)\.google\.com\/[^\s<>"'\\\u0000-\u001f\u007f]*$/.test(u)) throw U.E('E_SETTING', { key: d.key, max: d.max });
+      return u;
     }
     return String(value);
   }

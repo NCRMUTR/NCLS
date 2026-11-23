@@ -142,7 +142,7 @@ var Leave = (function () {
   function info() {
     var m = formMeta_(), lim = kit_().limits();
     return {
-      notice: Settings.get('leave_notice'), hasForm: !!m, formName: m ? m.name : '', formSize: m ? m.size : 0, formAt: m ? m.at : '',
+      notice: Settings.get('leave_notice'), formUrl: Settings.get('leave_form_url'), hasForm: !!m, formName: m ? m.name : '', formSize: m ? m.size : 0, formAt: m ? m.at : '',
       types: lim.types, maxMb: lim.maxMb, pastDays: Number(Settings.get('leave_past_days')), futureDays: Number(Settings.get('leave_future_days')), maxDays: MAX_DAYS
     };
   }

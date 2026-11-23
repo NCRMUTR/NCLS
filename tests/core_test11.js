@@ -68,6 +68,23 @@ test('คำชี้แจงการลา: admin ตั้งได้หล
   assert.strictEqual(code(s.api(s.A, 'settings.set', { changes: { leave_past_days: 61 } })), 'E_SETTING');
   assert.strictEqual(code(s.api(s.A, 'settings.set', { changes: { att_warn_absent: 0 } })), 'E_SETTING');
 });
+test('ลิงก์แบบฟอร์มใน Google Drive: admin ตั้งได้ · อ่านได้โดยไม่ล็อกอิน · ว่าง = ล้าง · รับเฉพาะ https drive/docs.google.com · ฟอร์มที่อัปโหลดยังใช้ควบคู่ได้', () => {
+  const s = world(2), U = 'https://drive.google.com/file/d/1AbC_dEf-123/view?usp=sharing';
+  assert.strictEqual(ok(s.api('', 'pub.leaveInfo')).formUrl, '');
+  ok(s.api(s.A, 'settings.set', { changes: { leave_form_url: '  ' + U + '  ' } }));
+  assert.strictEqual(ok(s.api('', 'pub.leaveInfo')).formUrl, U);
+  assert.strictEqual(code(s.api(s.T1, 'settings.set', { changes: { leave_form_url: U } })), 'E_FORBIDDEN');
+  ['http://drive.google.com/file/d/1/view', 'https://evil.example.com/x', 'https://drive.google.com.evil.com/x', 'https://drive.google.com@evil.com/x', 'javascript:alert(1)',
+    'drive.google.com/file/d/1/view', 'https://drive.google.com/file/d/1 /view', 'https://drive.google.com/x"onmouseover="y', 'https://drive.google.com/' + 'a'.repeat(500)]
+    .forEach(u => assert.strictEqual(code(s.api(s.A, 'settings.set', { changes: { leave_form_url: u } })), 'E_SETTING', u));
+  assert.strictEqual(ok(s.api('', 'pub.leaveInfo')).formUrl, U);                      // ค่าที่ผิดไม่ทับค่าเดิม
+  ok(s.api(s.A, 'settings.set', { changes: { leave_form_url: 'https://docs.google.com/document/d/1Zz/copy' } }));
+  assert.strictEqual(ok(s.api('', 'pub.leaveInfo')).formUrl, 'https://docs.google.com/document/d/1Zz/copy');
+  ok(s.api(s.A, 'settings.set', { changes: { leave_form_url: '' } }));
+  assert.strictEqual(ok(s.api('', 'pub.leaveInfo')).formUrl, '');
+  ok(s.api(s.A, 'leave.formSet', { name: 'f.pdf', b64: b64(PDF(300)) }));              // ฟอร์มที่อัปโหลดยังใช้ได้ควบคู่กัน
+  assert.strictEqual(ok(s.api('', 'pub.leaveInfo')).hasForm, true);
+});
 test('อัปโหลดแบบฟอร์ม: เฉพาะ admin · ชนิดไม่รับ/เนื้อไฟล์ไม่ตรง ถูกปฏิเสธ · สำเร็จแล้วดาวน์โหลดได้ตรงไบต์ (ไม่ต้องล็อกอิน)', () => {
   const s = world(2), pdf = PDF(500);
   assert.strictEqual(code(s.api(s.T1, 'leave.formSet', { name: 'f.pdf', b64: b64(pdf) })), 'E_FORBIDDEN');

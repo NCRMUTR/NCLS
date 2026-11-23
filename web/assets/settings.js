@@ -89,8 +89,15 @@ HBT.page({ active: 'settings', need: 'admin', crumbs: [['ผู้ดูแล',
       return '<div class="field"><label for="' + id + '">' + esc(d.label) + '</label><textarea id="' + id + '" data-key="' + esc(d.key) + '" rows="7" maxlength="' + d.max + '">' + esc(d.value) + '</textarea>' +
         '<span class="help">ไม่เกิน ' + d.max + ' ตัวอักษร · ขึ้นบรรทัดใหม่ได้ · ว่างไว้ = ไม่แสดงคำชี้แจง</span></div>';
     }
+    if (d.type === 'url') {
+      var okUrl = d.value && GURL.test(d.value);
+      return '<div class="field"><label for="' + id + '">' + esc(d.label) + '</label><input id="' + id + '" data-key="' + esc(d.key) + '" type="url" inputmode="url" maxlength="' + d.max + '" autocomplete="off" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" value="' + esc(d.value) + '">' +
+        '<span class="help">ใน Google Drive: คลิกขวาที่ไฟล์ → แชร์ → การเข้าถึงทั่วไป “ทุกคนที่มีลิงก์” → คัดลอกลิงก์มาวาง · รับเฉพาะลิงก์ drive.google.com / docs.google.com · ว่างไว้ = ไม่แสดงปุ่ม' +
+        (okUrl ? ' · <a href="' + esc(d.value) + '" target="_blank" rel="noopener noreferrer">ทดสอบเปิดลิงก์</a>' : '') + '</span></div>';
+    }
     return '';
   }
+  var GURL = /^https:\/\/(drive|docs)\.google\.com\/[^\s<>"'\\]*$/;
   function renderSettings() {
     var groups = [], by = {};
     defs.forEach(function (d) { if (!by[d.group]) { by[d.group] = []; groups.push(d.group); } by[d.group].push(d); });
@@ -147,6 +154,8 @@ HBT.page({ active: 'settings', need: 'admin', crumbs: [['ผู้ดูแล',
         if (v === '' || !isFinite(x) || x < d.min || x > d.max) { $('#setErr').textContent = '“' + d.label + '” ต้องเป็นตัวเลขระหว่าง ' + d.min + ' ถึง ' + d.max; return; }
       } else if (d.type === 'text' && v.length > d.max) {
         $('#setErr').textContent = '“' + d.label + '” ยาวเกิน ' + d.max + ' ตัวอักษร'; return;
+      } else if (d.type === 'url' && v && (v.length > d.max || !GURL.test(v))) {
+        $('#setErr').textContent = '“' + d.label + '” ต้องเป็นลิงก์ที่ขึ้นต้นด้วย https://drive.google.com/ หรือ https://docs.google.com/ (หรือเว้นว่าง)'; return;
       } else if (d.type === 'list' && !v) {
         $('#setErr').textContent = '“' + d.label + '” ต้องเลือกอย่างน้อย 1 รายการ'; return;
       }
