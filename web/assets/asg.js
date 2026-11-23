@@ -79,8 +79,8 @@ HBT.page({ active: 'asg', need: 'asg', crumbs: [['รายวิชาของ
   function paintItems() {
     var box = $('#list'); if (!box) return;
     box.innerHTML = items();
-    HBT.$('[data-edit]', box).forEach(function (b) { b.addEventListener('click', function () { openEdit(b.getAttribute('data-edit')); }); });
-    HBT.$('[data-msg]', box).forEach(function (b) { b.addEventListener('click', function () { openMsg(b.getAttribute('data-msg')); }); });
+    HBT.$$('[data-edit]', box).forEach(function (b) { b.addEventListener('click', function () { openEdit(b.getAttribute('data-edit')); }); });
+    HBT.$$('[data-msg]', box).forEach(function (b) { b.addEventListener('click', function () { openMsg(b.getAttribute('data-msg')); }); });
   }
   function bulkDelete(ids) {
     var sel = data.assignments.filter(function (a) { return ids.indexOf(a.asgId) >= 0; }); if (!sel.length) return;

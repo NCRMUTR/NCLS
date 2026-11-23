@@ -78,7 +78,12 @@ HBT.page({ active: 'exam', need: 'exam', crumbs: [['รายวิชาขอ�
     '<div class="modal" id="mMsg" hidden role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="mbox stack">' +
     '<div class="row sp"><h2 id="mgTitle">ข้อความแจ้งนักศึกษา</h2><button class="btn sm ghost" data-close type="button">ปิด</button></div>' +
     '<p class="small muted">คัดลอกไปวางในกลุ่มไลน์/ห้องเรียนออนไลน์ นักศึกษากดลิงก์แล้วเลือกชื่อ + ใส่ PIN ได้เลย</p>' +
-    '<textarea id="msgTxt" rows="7" readonly></textarea><div class="row"><button class="btn primary" type="button" id="msgCopy">คัดลอก</button><a class="btn" id="msgOpen" target="_blank" rel="noopener" href="#">ลองเปิดลิงก์</a></div></div></div>');
+    '<div class="qr qr-s" id="msgQr" role="img" aria-label="QR ของรอบ"></div>' +
+    '<textarea id="msgTxt" rows="7" readonly></textarea><div class="row"><button class="btn primary" type="button" id="msgCopy">คัดลอก</button><a class="btn" id="msgOpen" target="_blank" rel="noopener" href="#">ลองเปิดลิงก์</a></div></div></div>' +
+    /* QR เต็มจอ */
+    '<div class="modal" id="mQr" hidden role="dialog" aria-modal="true" aria-labelledby="bigTitle"><div class="mbox stack" style="text-align:center">' +
+    '<div class="row sp"><h2 id="bigTitle">QR เข้าสอบ</h2><button class="btn sm ghost" data-close type="button">ปิด</button></div>' +
+    '<div id="bigQr" style="width:min(80vw,420px);margin:0 auto;background:#fff;padding:12px;border-radius:12px"></div><p class="small muted mono" id="bigUrl" style="word-break:break-all"></p></div></div>');
 
   function fmt(t) { return t ? HBT.fmtBE(t, true) : ''; }
   function toInput(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
@@ -117,6 +122,22 @@ HBT.page({ active: 'exam', need: 'exam', crumbs: [['รายวิชาขอ�
     if (!rounds.length) return '<div class="card stack-s" id="empty"><h3>ยังไม่มีรอบ</h3><p class="small muted">กด “สร้างรอบสอบ / ฝึกทำ” เพื่อกำหนดเวลาและเงื่อนไข ระบบจะออกลิงก์ให้นักศึกษา</p></div>';
     return '<div id="lkBar"></div><div class="stack" id="list"></div>';
   }
+  /** ลิงก์ + QR ของรอบ — แสดงในการ์ดทันทีที่สร้างรอบ (รอบที่ปิดแล้วไม่แสดง เพราะเข้าไม่ได้) */
+  function linkBox(r) {
+    if (r.effective === 'CLOSED' || !r.token) return '';
+    var url = studentUrl(r.token);
+    return '<div class="row lnk-box" style="align-items:flex-start;gap:14px">' +
+      '<button type="button" class="qr qr-s" data-qrbig="' + esc(r.sessionId) + '" title="กดเพื่อขยาย QR เต็มจอ" aria-label="ขยาย QR ของ ' + esc(r.title) + '">' + HBT.qrSvg(url) + '</button>' +
+      '<div class="stack-s" style="flex:1;min-width:0"><label class="small muted">ลิงก์สำหรับนักศึกษา</label>' +
+      '<input class="lnk-in" type="text" readonly value="' + esc(url) + '" aria-label="ลิงก์สำหรับนักศึกษา" onfocus="this.select()">' +
+      '<div class="row"><button class="btn sm" type="button" data-lcopy="' + esc(r.sessionId) + '">คัดลอกลิงก์</button><button class="btn sm ghost" type="button" data-qrbig="' + esc(r.sessionId) + '">QR เต็มจอ</button></div></div></div>';
+  }
+  function openQr(sid) {
+    var r = rounds.filter(function (x) { return x.sessionId === sid; })[0]; if (!r) return;
+    var url = studentUrl(r.token);
+    $('#bigQr').innerHTML = HBT.qrSvg(url); $('#bigUrl').textContent = url; $('#bigTitle').textContent = r.title;
+    HBT.modal.open('mQr');
+  }
   function roundItems() {
     var vis = kitR.view(rounds);
     kitR.update(vis, rounds.length);
@@ -125,6 +146,7 @@ HBT.page({ active: 'exam', need: 'exam', crumbs: [['รายวิชาขอ�
       return '<div class="card stack-s' + (kitR.st.sel[r.sessionId] ? ' lk-on' : '') + '" data-round="' + esc(r.sessionId) + '"><div class="row sp"><div class="row">' + kitR.cb(r, r.title) + '<h3>' + esc(r.title) + '</h3></div><div class="row"><span class="pill ' + (r.mode === 'TEST' ? 'acc' : 'info') + '">' + (r.mode === 'TEST' ? 'สอบ' : 'ฝึกทำ') + '</span>' + effPill(r.effective) + '</div></div>' +
         '<p class="small muted">' + esc(r.quizTitle) + ' · ' + esc(fmt(r.startAt)) + ' – ' + esc(fmt(r.endAt)) + (r.totalMinutes ? ' · ' + r.totalMinutes + ' นาที' : '') + esc(scoreTxt(r)) + '</p>' +
         '<div class="row small"><span class="pill ' + (r.submitted ? 'good' : '') + '">ทำแล้ว ' + r.submitted + ' / ' + r.attempts + ' ฉบับ</span>' + syncPill(r) + '</div>' +
+        linkBox(r) +
         '<div class="row"><a class="btn primary sm" href="' + root + 't/exam-round.html?r=' + encodeURIComponent(r.sessionId) + '&id=' + q + '">ติดตาม / ผลสอบ</a>' +
         '<button class="btn sm" type="button" data-msg="' + esc(r.sessionId) + '">แจ้งนักศึกษา</button>' +
         (r.effective === 'CLOSED' ? '' : (r.effective === 'SCHEDULED' ? '<button class="btn sm" type="button" data-st="OPEN" data-sid="' + esc(r.sessionId) + '">เปิดทันที</button>' : '<button class="btn sm" type="button" data-st="CLOSE" data-sid="' + esc(r.sessionId) + '">ปิดรอบ</button>')) +
@@ -151,11 +173,13 @@ HBT.page({ active: 'exam', need: 'exam', crumbs: [['รายวิชาขอ�
 
   /* ผูกปุ่มในรายการ (วาดซ้ำได้เมื่อค้นหา/เรียง/เลือก) */
   function bindItems() {
-    HBT.$('[data-msg]').forEach(function (b) { b.addEventListener('click', function () { openMsg(b.getAttribute('data-msg')); }); });
-    HBT.$('[data-st]').forEach(function (b) { b.addEventListener('click', function () { setStatus(b); }); });
-    HBT.$('[data-sync]').forEach(function (b) { b.addEventListener('click', function () { resync(b); }); });
-    HBT.$('[data-zedit]').forEach(function (b) { b.addEventListener('click', function () { openQuiz(b.getAttribute('data-zedit')); }); });
-    HBT.$('[data-zdel]').forEach(function (b) { b.addEventListener('click', function () { delQuiz(b); }); });
+    HBT.$$('[data-msg]').forEach(function (b) { b.addEventListener('click', function () { openMsg(b.getAttribute('data-msg')); }); });
+    HBT.$$('[data-st]').forEach(function (b) { b.addEventListener('click', function () { setStatus(b); }); });
+    HBT.$$('[data-sync]').forEach(function (b) { b.addEventListener('click', function () { resync(b); }); });
+    HBT.$$('[data-zedit]').forEach(function (b) { b.addEventListener('click', function () { openQuiz(b.getAttribute('data-zedit')); }); });
+    HBT.$$('[data-zdel]').forEach(function (b) { b.addEventListener('click', function () { delQuiz(b); }); });
+    HBT.$$('[data-lcopy]').forEach(function (b) { b.addEventListener('click', function () { HBT.copyField(b.parentNode.parentNode.querySelector('input.lnk-in')); }); });
+    HBT.$$('[data-qrbig]').forEach(function (b) { b.addEventListener('click', function () { openQr(b.getAttribute('data-qrbig')); }); });
   }
   function mountKit() {
     var bar = $('#lkBar'); if (!bar) return;
@@ -291,14 +315,9 @@ HBT.page({ active: 'exam', need: 'exam', crumbs: [['รายวิชาขอ�
     var url = studentUrl(r.token);
     var t = (r.mode === 'TEST' ? 'สอบ: ' : 'ฝึกทำ: ') + r.title + '\nวิชา: ' + c.code + ' กลุ่ม ' + c.section + ' ' + c.name + '\nเปิดให้เข้า: ' + fmt(r.startAt) + '\nปิดรับ: ' + fmt(r.endAt) +
       (r.totalMinutes ? '\nเวลาทำ: ' + r.totalMinutes + ' นาที' : '') + '\nเข้าทำที่: ' + url + '\n(เลือกชื่อของคุณ + PIN 4 หลัก)';
-    $('#msgTxt').value = t; $('#msgOpen').setAttribute('href', url); HBT.modal.open('mMsg');
+    $('#msgTxt').value = t; $('#msgOpen').setAttribute('href', url); $('#msgQr').innerHTML = HBT.qrSvg(url); HBT.modal.open('mMsg');
   }
-  $('#msgCopy').addEventListener('click', function () {
-    var ta = $('#msgTxt'), done = function () { HBT.toast('คัดลอกแล้ว', 'good'); };
-    ta.focus(); ta.select();
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) { HBT.toast('คัดลอกไม่ได้ — เลือกข้อความแล้วกดคัดลอกเอง', 'bad'); } });
-    else { try { document.execCommand('copy'); done(); } catch (e) { HBT.toast('คัดลอกไม่ได้ — เลือกข้อความแล้วกดคัดลอกเอง', 'bad'); } }
-  });
+  $('#msgCopy').addEventListener('click', function () { HBT.copyField($('#msgTxt')); });
 
   function load() {
     return Promise.all([HBT.api.call('exam.quiz.list', { courseId: id }, X), HBT.api.call('exam.round.list', { courseId: id }, X)]).then(function (r) {

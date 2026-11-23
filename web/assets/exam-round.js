@@ -135,7 +135,7 @@ HBT.page({ active: 'exam', need: 'exam', crumbs: [['รายวิชาขอ�
   function settings() {
     var r = round;
     $('#panel').innerHTML =
-      '<div class="card stack" id="linkCard"><h3>ลิงก์สำหรับนักศึกษา</h3><div class="field"><label for="lnk">คัดลอกส่งในกลุ่มไลน์/ห้องเรียนออนไลน์</label><input id="lnk" type="text" readonly value="' + esc(studentUrl()) + '"></div>' +
+      '<div class="card stack" id="linkCard"><h3>ลิงก์สำหรับนักศึกษา</h3><div class="qr" id="roundQr" role="img" aria-label="QR เข้าสอบ">' + HBT.qrSvg(studentUrl()) + '</div><div class="field"><label for="lnk">คัดลอกส่งในกลุ่มไลน์/ห้องเรียนออนไลน์</label><input id="lnk" type="text" readonly value="' + esc(studentUrl()) + '"></div>' +
       '<div class="row"><button class="btn primary sm" type="button" id="cpy">คัดลอกลิงก์</button><a class="btn sm" id="opn" target="_blank" rel="noopener" href="' + esc(studentUrl()) + '">ลองเปิดลิงก์</a></div></div>' +
       '<div class="card stack" id="setCard"><h3>แก้ไขรอบ</h3>' +
       '<div class="field"><label for="eName">ชื่อรอบ</label><input id="eName" type="text" maxlength="200" value="' + esc(r.title) + '"></div>' +

@@ -88,6 +88,28 @@ const mk = () => L({ id: r => r.id, search: r => r.id + ' ' + r.n, sorts: [{ k: 
     assert.ok(!fs.readFileSync(path.join(dir, 'csv.js'), 'utf8').includes('HBT.qs = '));
   });
 
+  test('ไม่มี HBT.$(…) (องค์ประกอบเดียว) ที่ถูกใช้เป็นลิสต์ (.forEach/.map/.filter/.some/.length) — ต้องใช้ HBT.$$', () => {
+    const bad = [];
+    fs.readdirSync(dir).filter(f => f.endsWith('.js')).forEach(f => {
+      fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((ln, i) => {
+        if (/HBT\.\$\([^)]*\)\.(forEach|map|filter|some|every|length)\b/.test(ln)) bad.push(f + ':' + (i + 1));
+      });
+    });
+    assert.deepStrictEqual(bad, []);
+  });
+  test('หน้า HTML ที่สคริปต์เรียก HBT.qrSvg โหลด vendor/qrcode.js ด้วย', () => {
+    const root = path.join(__dirname, '..', 'web'), bad = [];
+    const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.html') ? [path.join(d, e.name)] : []);
+    walk(root).forEach(h => {
+      const loaded = [...fs.readFileSync(h, 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => path.basename(m[1]));
+      loaded.forEach(js => {
+        const f = path.join(dir, js); if (js === 'ui.js' || !fs.existsSync(f)) return;
+        if (fs.readFileSync(f, 'utf8').includes('HBT.qrSvg(') && !loaded.includes('qrcode.js')) bad.push(path.relative(root, h) + ' ใช้ HBT.qrSvg ใน ' + js);
+      });
+    });
+    assert.deepStrictEqual(bad, []);
+  });
+
   console.log('\n' + (fail ? '✘ มีข้อล้มเหลว ' + fail + ' ข้อ: ' + failures.join(' | ') : '✔ ผ่านทั้งหมด (' + pass + ' ผ่าน)'));
   process.exit(fail ? 1 : 0);
 })();

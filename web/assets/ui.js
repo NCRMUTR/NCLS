@@ -88,6 +88,21 @@
     return withTime && m[4] ? s + ' ' + m[4] + ':' + m[5] : s;
   };
 
+  /** QR เป็น SVG (สร้างบนเครื่องผู้ใช้ด้วย vendor/qrcode.js — ต้องโหลดสคริปต์นั้นในหน้า) */
+  HBT.qrSvg = function (url) {
+    try {
+      var q = window.qrcode(0, 'M'); q.addData(String(url)); q.make();
+      return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch (e) { return '<p class="small">สร้าง QR ไม่สำเร็จ ใช้ลิงก์แทน</p>'; }
+  };
+  /** คัดลอกข้อความ (ช่อง input/textarea) ลงคลิปบอร์ด */
+  HBT.copyField = function (ta) {
+    var done = function () { HBT.toast('คัดลอกแล้ว', 'good'); }, bad = function () { HBT.toast('คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง', 'bad'); };
+    ta.focus(); ta.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) { bad(); } });
+    else { try { document.execCommand('copy'); done(); } catch (e) { bad(); } }
+  };
+
   /** บันทึกไฟล์จากข้อมูล base64 ที่ server ส่งมา f = { name, mime, b64 } (ดาวน์โหลดลงเครื่อง) */
   HBT.saveB64 = function (f) {
     var bin = atob(f.b64), arr = new Uint8Array(bin.length);
