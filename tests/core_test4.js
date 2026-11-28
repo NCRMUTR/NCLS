@@ -511,6 +511,28 @@ test('ให้คะแนนงานกลุ่ม: ทั้งกลุ่
   const u = ok(s.api(s.T1, 'asg.submissions', { asgId: a.asgId })).units[0];
   assert.strictEqual(u.graded, false); assert.strictEqual(ok(s.api(s.T1, 'asg.submissions', { asgId: a.asgId })).stats.toGrade, 1);
 });
+test('ให้คะแนนเป็นกลุ่ม (หน้าตรวจงานติ๊กหลายรายการ): ส่งความเห็นเดิมกลับไปด้วย → ความเห็นไม่หาย · คะแนนเข้าตารางคะแนนครบ · ล้างหลายรายการได้', () => {
+  const s = world(4); const a = mkAsg(s, { maxScore: 10 });
+  ok(s.api(s.T1, 'asg.grade', { asgId: a.asgId, grades: [{ stdId: std(1), score: 4, feedback: 'แก้ไขอีกนิด' }, { stdId: std(2), score: '', feedback: 'ยังไม่ให้คะแนน' }] }));
+  const before = ok(s.api(s.T1, 'asg.submissions', { asgId: a.asgId })).units;
+  const mem = i => before.filter(u => u.members[0].stdId === std(i))[0].members[0];
+  assert.strictEqual(mem(1).feedback, 'แก้ไขอีกนิด'); assert.strictEqual(mem(2).score, null); assert.strictEqual(mem(2).feedback, 'ยังไม่ให้คะแนน');
+  // สิ่งที่หน้าเว็บทำ: ทุกแถวที่เลือก (ที่ไม่ข้าม) ให้คะแนนเดียวกัน โดยแนบความเห็นเดิมของแต่ละคน
+  const pick = [2, 3, 4].map(mem), rows = pick.map(m => ({ stdId: m.stdId, score: 10, feedback: m.feedback || '' }));
+  const r = ok(s.api(s.T1, 'asg.grade', { asgId: a.asgId, grades: rows }));
+  assert.strictEqual(r.saved, 3); assert.strictEqual(r.skippedCount, 0);
+  const after = ok(s.api(s.T1, 'asg.submissions', { asgId: a.asgId })).units;
+  const am = i => after.filter(u => u.members[0].stdId === std(i))[0].members[0];
+  assert.strictEqual(am(1).score, 4, 'คนที่ไม่ได้เลือกไม่ถูกแตะ'); assert.strictEqual(am(1).feedback, 'แก้ไขอีกนิด');
+  assert.strictEqual(am(2).score, 10); assert.strictEqual(am(2).feedback, 'ยังไม่ให้คะแนน', 'ความเห็นเดิมต้องคงอยู่');
+  assert.strictEqual(am(3).score, 10); assert.strictEqual(am(4).score, 10);
+  [2, 3, 4].forEach(i => assert.strictEqual(scoreRow(s, i).v, 10)); assert.strictEqual(scoreRow(s, 1).v, 4);
+  // ล้างหลายรายการ (คะแนน+ความเห็น) — คนอื่นไม่กระทบ
+  const c = ok(s.api(s.T1, 'asg.grade', { asgId: a.asgId, grades: [2, 3].map(i => ({ stdId: std(i), score: '', feedback: '' })) }));
+  assert.strictEqual(c.cleared, 2);
+  assert.strictEqual(scoreRow(s, 2).v, null); assert.strictEqual(scoreRow(s, 3).v, null); assert.strictEqual(scoreRow(s, 4).v, 10); assert.strictEqual(scoreRow(s, 1).v, 4);
+  assert.strictEqual(grades(s).length, 2);
+});
 test('แถวคะแนนผิด: ข้ามเฉพาะแถวนั้นพร้อมเหตุผล (เกินเต็ม/ติดลบ/ไม่ใช่ตัวเลข/ไม่อยู่ในวิชา/รหัสซ้ำ/รหัสเพี้ยน) แถวดีบันทึกครบ', () => {
   const s = world(4); const a = mkAsg(s, { maxScore: 10 });
   const r = ok(s.api(s.T1, 'asg.grade', { asgId: a.asgId, grades: [

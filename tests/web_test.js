@@ -109,6 +109,14 @@ const mk = () => L({ id: r => r.id, search: r => r.id + ' ' + r.n, sorts: [{ k: 
     });
     assert.deepStrictEqual(bad, []);
   });
+  test('ให้คะแนนเป็นกลุ่ม (asg-detail.js): ส่งความเห็นเดิมกลับไปทุกแถว · ข้ามที่มีคะแนน/ยังไม่ส่งเป็นค่าเริ่มต้น · จำกัด 1,000 · ติ๊กเฉพาะรายการที่แสดงอยู่', () => {
+    const src = fs.readFileSync(path.join(dir, 'asg-detail.js'), 'utf8');
+    assert.ok(/feedback: m\.feedback \|\| ''/.test(src), 'แถวให้คะแนนต้องแนบความเห็นเดิม (เซิร์ฟเวอร์เขียนทับด้วยค่าที่ส่ง)');
+    assert.ok(src.includes("id=\"oRep\"") && !/id="oRep"[^>]*checked/.test(src) && !/id="oUns"[^>]*checked/.test(src), 'ตัวเลือกแทนที่/รวมที่ยังไม่ส่ง ต้องไม่ติ๊กไว้ล่วงหน้า');
+    assert.ok(src.includes('rows.length > 1000') || src.includes('p.rows.length > 1000'));
+    assert.ok(/delete sel\[k\]/.test(src) && src.includes('shown[u.subKey]'), 'ต้องตัดรายการที่ติ๊กแต่ไม่แสดงออก');
+    assert.ok(src.includes("HBT.api.call('asg.grade'") && src.includes('{ write: true }'));
+  });
 
   console.log('\n' + (fail ? '✘ มีข้อล้มเหลว ' + fail + ' ข้อ: ' + failures.join(' | ') : '✔ ผ่านทั้งหมด (' + pass + ' ผ่าน)'));
   process.exit(fail ? 1 : 0);

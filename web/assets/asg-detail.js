@@ -3,6 +3,7 @@ HBT.page({ active: 'asg', need: 'asg', crumbs: [['รายวิชาของ
   var esc = HBT.esc, $ = HBT.$, root = HBT.api.root();
   var aid = HBT.qs('a');
   var R = null, A = null, filter = 'all', cur = null, GA = null;
+  var sel = {}, VIS = [], BP = null;      // ให้คะแนนเป็นกลุ่ม: sel = subKey ที่ติ๊ก (ล้างทุกครั้งที่ไม่อยู่ในรายการที่แสดง) · VIS = แถวที่แสดงอยู่ · BP = {mode, score} ของหน้ายืนยัน
 
   if (!aid) {
     ctx.content.insertAdjacentHTML('beforeend', '<div class="callout bad"><b>ไม่พบงาน</b></div><div><a class="btn" href="' + root + 't/courses.html">รายวิชาของฉัน</a></div>');
@@ -15,7 +16,13 @@ HBT.page({ active: 'asg', need: 'asg', crumbs: [['รายวิชาของ
     '<div class="modal" id="mDel" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle"><div class="mbox stack">' +
     '<div class="row sp"><h2 id="dTitle">ลบงานนี้ถาวร?</h2><button class="btn sm ghost" data-close type="button">ปิด</button></div>' +
     '<div class="callout bad" id="dWarn"></div><div class="field"><label for="dConfirm">พิมพ์ชื่องานเพื่อยืนยัน</label><input id="dConfirm" type="text" autocomplete="off"></div>' +
-    '<div class="err" id="dErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close type="button">ยกเลิก</button><button class="btn danger" type="button" id="dGo">ลบถาวร</button></div></div></div>');
+    '<div class="err" id="dErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close type="button">ยกเลิก</button><button class="btn danger" type="button" id="dGo">ลบถาวร</button></div></div></div>' +
+    '<div class="modal" id="mBulk" hidden role="dialog" aria-modal="true" aria-labelledby="bmTitle"><div class="mbox stack">' +
+    '<div class="row sp"><h2 id="bmTitle">ให้คะแนนที่เลือก</h2><button class="btn sm ghost" data-close type="button">ปิด</button></div>' +
+    '<div class="callout" id="bmSum"></div>' +
+    '<div class="stack-s" id="bmOpts"><label class="check"><input type="checkbox" id="oRep"><span>แทนที่คะแนนเดิม (ถ้าไม่ติ๊ก จะข้ามรายการที่มีคะแนนแล้ว)</span></label>' +
+    '<label class="check"><input type="checkbox" id="oUns"><span>รวมรายการที่ยังไม่ส่งงานด้วย (ถ้าไม่ติ๊ก จะข้าม)</span></label></div>' +
+    '<div class="err" id="bmErr" role="alert"></div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close type="button">ยกเลิก</button><button class="btn primary" type="button" id="bmGo">ยืนยัน</button></div></div></div>');
 
   function fmt(t) { return t ? HBT.fmtBE(t, true) : ''; }
   function ext(n) { return (String(n).split('.').pop() || '').toLowerCase(); }
@@ -62,8 +69,22 @@ HBT.page({ active: 'asg', need: 'asg', crumbs: [['รายวิชาของ
     var chips = [['all', 'ทั้งหมด'], ['none', 'ยังไม่ส่ง'], ['toGrade', 'รอตรวจ'], ['graded', 'ตรวจแล้ว'], ['late', 'ส่งช้า']];
     h += '<div class="row" id="chips" role="group" aria-label="กรอง">' + chips.map(function (c) { return '<button class="btn sm' + (filter === c[0] ? ' primary' : ' ghost') + '" type="button" data-f="' + c[0] + '">' + c[1] + '</button>'; }).join('') +
       '<input id="sq" type="search" placeholder="ค้นหาชื่อ/รหัส" autocomplete="off" style="max-width:220px;min-height:34px"></div>';
+    if (R.units.length) {
+      h += '<div class="callout bulk-bar stack-s" id="bulk"><div class="row"><b id="bCount"></b><button class="btn sm" type="button" id="bPick">เลือกที่ส่งแล้ว</button><button class="btn sm ghost" type="button" id="bNone">ล้างการเลือก</button></div>' +
+        '<div class="row" id="bAct" hidden><input id="bScore" class="sc-in" type="text" inputmode="decimal" autocomplete="off" placeholder="คะแนน" aria-label="คะแนนที่จะให้ (เต็ม ' + esc(A.maxScore) + ')">' +
+        '<button class="btn primary sm" type="button" id="bGo">ให้คะแนนที่เลือก</button><button class="btn sm" type="button" id="bFull">ให้คะแนนเต็ม (' + esc(A.maxScore) + ')</button>' +
+        '<button class="btn sm ghost" type="button" id="bClear" style="color:var(--bad)">ล้างคะแนนที่เลือก</button></div><div class="err" id="bErr" role="alert"></div></div>';
+    }
     h += '<div id="tbl"></div>';
     $('#box').innerHTML = h;
+    if ($('#bulk')) {
+      $('#bPick').addEventListener('click', pickSubmitted);
+      $('#bNone').addEventListener('click', function () { sel = {}; syncChecks(); renderBulk(); });
+      $('#bGo').addEventListener('click', function () { openBulk('grade', false); });
+      $('#bFull').addEventListener('click', function () { openBulk('grade', true); });
+      $('#bClear').addEventListener('click', function () { openBulk('clear', false); });
+      $('#bScore').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); openBulk('grade', false); } });
+    }
     HBT.$$('[data-f]').forEach(function (b) { b.addEventListener('click', function () { filter = b.getAttribute('data-f'); render(); }); });
     $('#sq').addEventListener('input', renderTable);
     $('#togBtn').addEventListener('click', function () {
@@ -87,16 +108,116 @@ HBT.page({ active: 'asg', need: 'asg', crumbs: [['รายวิชาของ
       return (u.name + ' ' + u.members.map(function (m) { return m.stdId + ' ' + m.name; }).join(' ')).toLowerCase().indexOf(q) >= 0;
     });
     var group = A.kind === 'group';
-    if (!rows.length) { $('#tbl').innerHTML = '<div class="callout" id="noRows">' + (R.units.length ? 'ไม่มีรายการตามตัวกรอง' : (group ? (A.groupMode === 'course' ? 'ยังไม่มีกลุ่มที่มีสมาชิก — จัดกลุ่มที่หน้า “นักศึกษา”' : 'ยังไม่มีกลุ่ม — นักศึกษาต้องสร้างกลุ่มก่อนจึงจะส่งงานได้') : 'วิชานี้ยังไม่มีนักศึกษา')) + '</div>'; return; }
-    $('#tbl').innerHTML = '<div class="scroll"><table id="subTbl"><thead><tr><th>' + (group ? 'กลุ่ม' : 'นักศึกษา') + '</th><th>สถานะ</th><th class="num">คะแนน</th></tr></thead><tbody>' +
+    VIS = rows;
+    var shown = {}; rows.forEach(function (u) { shown[u.subKey] = true; });
+    Object.keys(sel).forEach(function (k) { if (!shown[k]) delete sel[k]; });      // ไม่ให้มีรายการที่ติ๊กไว้แต่มองไม่เห็น (กรอง/ค้นหาเปลี่ยน)
+    if (!rows.length) { $('#tbl').innerHTML = '<div class="callout" id="noRows">' + (R.units.length ? 'ไม่มีรายการตามตัวกรอง' : (group ? (A.groupMode === 'course' ? 'ยังไม่มีกลุ่มที่มีสมาชิก — จัดกลุ่มที่หน้า “นักศึกษา”' : 'ยังไม่มีกลุ่ม — นักศึกษาต้องสร้างกลุ่มก่อนจึงจะส่งงานได้') : 'วิชานี้ยังไม่มีนักศึกษา')) + '</div>'; renderBulk(); return; }
+    $('#tbl').innerHTML = '<div class="scroll"><table id="subTbl"><thead><tr><th class="sel-c"><input type="checkbox" id="selAll" aria-label="เลือกทั้งหมดที่แสดงอยู่"></th><th>' + (group ? 'กลุ่ม' : 'นักศึกษา') + '</th><th>สถานะ</th><th class="num">คะแนน</th></tr></thead><tbody>' +
       rows.map(function (u) {
-        return '<tr data-u="' + esc(u.subKey) + '" style="cursor:pointer"><td><a href="#" data-open="' + esc(u.subKey) + '"><b>' + esc(u.name) + '</b></a>' +
+        return '<tr data-u="' + esc(u.subKey) + '" style="cursor:pointer"><td class="sel-c"><input type="checkbox" data-sel="' + esc(u.subKey) + '"' + (sel[u.subKey] ? ' checked' : '') + ' aria-label="เลือก ' + esc(u.name) + '"></td><td><a href="#" data-open="' + esc(u.subKey) + '"><b>' + esc(u.name) + '</b></a>' +
           '<div class="small muted">' + (group ? esc(u.members.length + ' คน' + (u.rep ? ' · ตัวแทน ' + u.rep.name : '')) : esc(u.members[0].stdId)) + '</div></td>' +
           '<td>' + pillOf(u) + (u.submitted ? '<div class="small muted">' + esc(fmt(u.updatedAt)) + ' · ' + u.files.length + ' ไฟล์' + (u.link ? ' · ลิงก์' : '') + '</div>' : '') + '</td>' +
           '<td class="num"><b>' + esc(scoreText(u)) + '</b></td></tr>';
       }).join('') + '</tbody></table></div><p class="small muted">กดชื่อเพื่อดูงานที่ส่งและให้คะแนน · ' + rows.length + ' รายการ</p>';
     HBT.$$('[data-open]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); openUnit(a.getAttribute('data-open')); }); });
+    HBT.$$('[data-sel]').forEach(function (cb) {
+      cb.addEventListener('change', function () { var k = cb.getAttribute('data-sel'); if (cb.checked) sel[k] = true; else delete sel[k]; renderBulk(); });
+    });
+    $('#selAll').addEventListener('change', function () {
+      var on = this.checked;
+      VIS.forEach(function (u) { if (on) sel[u.subKey] = true; else delete sel[u.subKey]; });
+      syncChecks(); renderBulk();
+    });
+    renderBulk();
   }
+
+  /* ---------- ให้คะแนนเป็นกลุ่ม: ติ๊กหลายรายการ → ส่ง asg.grade คำขอเดียว (ใช้ API เดิม ตรวจคะแนนเต็ม/รายชื่อที่เซิร์ฟเวอร์เหมือนเดิม) ---------- */
+  function unitWord() { return A.kind === 'group' ? 'กลุ่ม' : 'คน'; }
+  function selUnits() { return R.units.filter(function (u) { return sel[u.subKey]; }); }
+  function hasScore(u) { return u.members.some(function (m) { return m.score !== null; }); }
+  function syncChecks() { HBT.$$('[data-sel]').forEach(function (cb) { cb.checked = !!sel[cb.getAttribute('data-sel')]; }); }
+  function pickSubmitted() {
+    var n = 0;
+    VIS.forEach(function (u) { if (u.submitted) { sel[u.subKey] = true; n++; } });
+    syncChecks(); renderBulk();
+    if (!n) $('#bErr').textContent = 'ไม่มีรายการที่ส่งแล้วในรายการที่แสดงอยู่';
+  }
+  function renderBulk() {
+    if (!$('#bulk')) return;
+    var us = selUnits(), n = us.length, group = A.kind === 'group', mem = us.reduce(function (t, u) { return t + u.members.length; }, 0);
+    $('#bCount').textContent = n ? 'เลือกแล้ว ' + n + ' ' + unitWord() + (group ? ' (' + mem + ' คน)' : '') : 'ติ๊กช่องหน้าแถวเพื่อเลือก แล้วให้คะแนนพร้อมกันได้';
+    $('#bAct').hidden = !n; $('#bulk').classList.toggle('on', n > 0); $('#bErr').textContent = '';
+    var sa = $('#selAll');
+    if (sa) { var c = VIS.filter(function (u) { return sel[u.subKey]; }).length; sa.checked = VIS.length > 0 && c === VIS.length; sa.indeterminate = c > 0 && c < VIS.length; }
+  }
+  function openBulk(mode, full) {
+    var err = $('#bErr'); err.textContent = '';
+    if (!selUnits().length) { err.textContent = 'ยังไม่ได้เลือกรายการ'; return; }
+    var score = null;
+    if (mode === 'grade') {
+      score = full ? Number(A.maxScore) : parseScore($('#bScore').value);
+      if (typeof score !== 'number') { err.textContent = 'กรอกคะแนนเป็นตัวเลข 0–' + A.maxScore + ' ก่อน'; return; }
+    }
+    BP = { mode: mode, score: score };
+    $('#oRep').checked = false; $('#oUns').checked = false; $('#bmOpts').hidden = mode !== 'grade';
+    $('#bmTitle').textContent = mode === 'grade' ? 'ให้คะแนนที่เลือก' : 'ล้างคะแนนที่เลือก';
+    $('#bmGo').textContent = mode === 'grade' ? 'ยืนยันให้คะแนน' : 'ยืนยันล้างคะแนน';
+    $('#bmGo').className = 'btn ' + (mode === 'grade' ? 'primary' : 'danger');
+    renderPlan(); HBT.modal.open('mBulk');
+  }
+  /** คำนวณว่าจะบันทึกอะไรบ้าง: ให้คะแนน = ข้ามที่มีคะแนนแล้ว/ที่ยังไม่ส่ง (เว้นแต่ติ๊ก) · ส่งความเห็นเดิมของแต่ละคนกลับไปเสมอ (เซิร์ฟเวอร์เขียนทับความเห็นด้วยค่าที่ส่ง) */
+  function buildPlan() {
+    var rep = $('#oRep').checked, uns = $('#oUns').checked, p = { todo: [], rows: [], replaced: 0, skipGraded: 0, skipUns: 0, skipNone: 0 };
+    selUnits().forEach(function (u) {
+      if (BP.mode === 'grade') {
+        if (!u.submitted && !uns) { p.skipUns++; return; }
+        var has = hasScore(u);
+        if (has && !rep) { p.skipGraded++; return; }
+        if (has) p.replaced++;
+        p.todo.push(u);
+        u.members.forEach(function (m) { p.rows.push({ stdId: m.stdId, score: BP.score, feedback: m.feedback || '' }); });
+      } else {
+        if (!u.members.some(function (m) { return m.score !== null || m.feedback; })) { p.skipNone++; return; }
+        p.todo.push(u);
+        u.members.forEach(function (m) { p.rows.push({ stdId: m.stdId, score: '', feedback: '' }); });
+      }
+    });
+    return p;
+  }
+  function renderPlan() {
+    if (!BP) return;
+    var p = buildPlan(), w = unitWord(), n = p.todo.length, group = A.kind === 'group', h, sum = $('#bmSum');
+    if (BP.mode === 'grade') {
+      h = n ? 'จะให้ <b>' + esc(BP.score) + '</b> / ' + esc(A.maxScore) + ' คะแนน แก่ <b>' + n + '</b> ' + w + (group ? ' (' + p.rows.length + ' คน)' : '') : '<b>ไม่มีรายการที่จะบันทึกตามเงื่อนไขนี้</b>';
+      if (p.replaced) h += '<br>· แทนที่คะแนนเดิม ' + p.replaced + ' ' + w;
+      if (p.skipGraded) h += '<br>· ข้าม ' + p.skipGraded + ' ' + w + ' (มีคะแนนอยู่แล้ว)';
+      if (p.skipUns) h += '<br>· ข้าม ' + p.skipUns + ' ' + w + ' (ยังไม่ส่งงาน)';
+      sum.className = 'callout';
+    } else {
+      h = n ? 'จะล้างคะแนนและความเห็นของ <b>' + n + '</b> ' + w + (group ? ' (' + p.rows.length + ' คน)' : '') + ' — ย้อนกลับไม่ได้' : '<b>ไม่มีรายการที่จะล้าง</b>';
+      if (p.skipNone) h += '<br>· ข้าม ' + p.skipNone + ' ' + w + ' (ยังไม่มีคะแนน/ความเห็น)';
+      sum.className = 'callout warn';
+    }
+    sum.innerHTML = h;
+    $('#bmErr').textContent = p.rows.length > 1000 ? 'เลือกมากเกินไป (สูงสุด 1,000 คนต่อครั้ง) — แบ่งทำทีละส่วน' : '';
+    $('#bmGo').disabled = !n || p.rows.length > 1000;
+  }
+  $('#oRep').addEventListener('change', renderPlan);
+  $('#oUns').addEventListener('change', renderPlan);
+  $('#bmGo').addEventListener('click', function () {
+    if (!BP) return;
+    var btn = this, p = buildPlan(), err = $('#bmErr'), mode = BP.mode;
+    err.textContent = '';
+    if (!p.rows.length || p.rows.length > 1000) return;
+    HBT.busy(btn, function () {
+      return HBT.api.call('asg.grade', { asgId: aid, grades: p.rows }, { write: true }).then(function (r) {
+        var msg = '';
+        if (r.skippedCount) msg = 'บันทึกไม่ได้ ' + r.skippedCount + ' แถว: ' + r.skipped.map(function (x) { return x.stdId + ' ' + x.why; }).join(', ');
+        else { sel = {}; HBT.modal.close('mBulk'); HBT.toast(mode === 'grade' ? 'บันทึกคะแนนแล้ว ' + r.saved + ' คน' : 'ล้างคะแนนแล้ว', 'good'); }
+        return load().then(function () { if (msg) { renderPlan(); $('#bmErr').textContent = msg; } });
+      });
+    }).catch(function (e) { err.textContent = HBT.errMsg(e); });
+  });
 
   /* ---------- รายละเอียด + ให้คะแนน ---------- */
   function fileBtns(f) {

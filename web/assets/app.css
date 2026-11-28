@@ -211,6 +211,8 @@ div.qr-s{cursor:default}
 .sc-in{width:84px;min-height:36px;padding:4px 8px;text-align:right;font-family:var(--mono)}
 .sc-in[aria-invalid=true]{border-color:var(--bad);background:var(--bad-soft)}
 .sc-in.dirty{border-color:var(--accent);background:var(--accent-soft,var(--surface2))}
+.sel-c{width:38px;text-align:center}.sel-c input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+.bulk-bar.on{position:sticky;top:8px;z-index:6;box-shadow:var(--shadow)}.bulk-bar .sc-in{width:96px}
 .sticky-c{position:sticky;left:0;background:var(--surface);z-index:1}
 td.num,th.num{text-align:right;font-family:var(--mono);white-space:nowrap}
 .bar-wrap{height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;border:1px solid var(--line)}
