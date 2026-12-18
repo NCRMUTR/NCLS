@@ -388,15 +388,15 @@ var Attendance = (function () {
     }
     if (mode === 'enter') {
       if (a.pin === undefined || a.pin === null || a.pin === '') throw U.E('E_ATT_PIN_REQUIRED', { mode: 'enter' });
-      U.lock(function () { Db.flush(); Pin.verify(pk, a.pin); }, 30000);   // นับครั้งที่ผิดใน lock (ยิงขนานก็นับครบ) · ผิด/ล็อก → โยน E_PIN_BAD / E_PIN_LOCKED
+      Pin.check(pk, a.pin);   // PIN ถูก = ไม่ต่อคิว lock · PIN ผิด = เข้า lock นับครั้งที่ผิด (ยิงขนานก็นับครบ) → โยน E_PIN_BAD / E_PIN_LOCKED
     } else if (mode === 'set') {
       if (a.newPin === undefined || a.newPin === null || a.newPin === '') throw U.E('E_ATT_PIN_REQUIRED', { mode: 'set' });
     } else if (mode === 'temp') {
       if (!a.tempPin || !a.newPin) throw U.E('E_ATT_PIN_REQUIRED', { mode: 'temp' });
     }
 
-    // เขียน (ใน lock · อ่านข้อมูลสดอีกครั้ง)
-    return U.lock(function () {
+    // เขียน (ใน lock · อ่านข้อมูลสดอีกครั้ง) · จำเครื่องทำหลังปล่อย lock (ข้อมูลของนักศึกษาคนเดียว ไม่แย่งกับคนอื่น)
+    var res = U.lock(function () {
       Db.flush();
       var cur = Db.byId('AttSessions', sid);
       if (!cur) throw U.E('E_NOT_FOUND');
@@ -424,9 +424,13 @@ var Attendance = (function () {
       });
       if (!own) Db.insert('AttDevices', { dev_key: sid + '|' + dev, session_id: sid, course_id: cur.course_id, device_id: dev, std_id: std, at: now });
       if (approval) Db.update('AttApprovals', approval.req_id, { status: 'used' });
-      if (!trusted) rememberDevice_(pk, dev, now, trustedList);       // เครื่องที่จำไว้แล้วไม่ต้องแตะชีตอีก (ลดงานใน lock)
-      return { status: status, name: student.name, already: false, pinJustSet: pinJustSet };
-    }, 30000);
+      return { status: status, name: student.name, already: false, pinJustSet: pinJustSet, _now: now };
+    }, 15000);   // รอคิวไม่เกิน 15 วิ (เดิม 30) — คำขอที่รอไม่กินโควตารันพร้อมกันของ Apps Script นาน · หน้าเว็บลองใหม่เองแบบสุ่มเวลา
+    if (res._now) {
+      if (!trusted) { try { rememberDevice_(pk, dev, res._now, trustedList); } catch (e) {} }   // จำไม่สำเร็จ = ครั้งหน้าถาม PIN อีก (เช็คชื่อบันทึกแล้ว)
+      delete res._now;
+    }
+    return res;
   }
 
   function approvedFor_(sid, std, dev) {

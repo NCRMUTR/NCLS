@@ -27,6 +27,8 @@ var ROUTES = {
   'exam.advance':   { auth: 'attempt', once: true, fn: function (a, u) { return Runner.advance(u, a); } },
   'exam.submit':    { auth: 'attempt', once: true, fn: function (a, u) { return Runner.submit(u); } },
   'exam.heartbeat': { auth: 'attempt', fn: function (a, u) { return Runner.heartbeat(u, a); } },
+  /* v0.6.4: ส่งคิวคำตอบ/เลื่อนข้อหลายรายการในคำขอเดียว (ลดจำนวนคำขอพร้อมกัน) · แต่ละรายการกันซ้ำด้วย opId เดียวกับ exam.go/exam.advance */
+  'exam.sync':      { auth: 'attempt', fn: function (a, u) { return Runner.sync(u, a); } },
 
   /* ---------- อาจารย์: แบบทดสอบ/ข้อสอบ ---------- */
   'exam.quiz.list':   { auth: 'teacher', fn: function (a, u) { return Quiz.list(u, a); } },

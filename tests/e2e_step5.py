@@ -268,7 +268,7 @@ def _():
     # หน้าคะแนนของ Core แสดงประเภทนี้
     p.goto(BASE + '/t/scores.html?id=' + cid)
     p.wait_for_selector('#box')
-    assert 'สอบ: สอบกลางภาค' in p.inner_text('#box')
+    p.wait_for_function("document.getElementById('box').innerText.includes('สอบ: สอบกลางภาค')", timeout=10000)   # รอให้ตารางโหลดเสร็จ (เดิมอ่านเร็วเกินบางครั้ง)
     no_errors(c)
     c.close()
 
@@ -414,6 +414,8 @@ def _():
     p = c.page
     p.click('#goBtn')
     p.wait_for_selector('#exQ')
+    sent = []
+    p.on('request', lambda r: sent.append(json.loads(r.post_data).get('action')) if r.url.endswith('/exam') and r.post_data else None)
     c.ctx.set_offline(True)
     pick(p, 'ถูก')
     p.click('#exNext')
@@ -423,12 +425,14 @@ def _():
     q = p.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).filter(k=>k.startsWith('hbt.exam.q.'))[0])||'[]').length")
     assert q >= 1, q
     assert 'ข้อ 3 / 4' in p.inner_text('#exLabel')
+    time.sleep(8)                              # ให้การลองใหม่อัตโนมัติ (≈ 6 วิ) หมดก่อน คิวจึงค้าง 2 รายการ
     c.ctx.set_offline(False)
     p.evaluate("window.dispatchEvent(new Event('online'))")
     p.wait_for_function("(function(){var k=Object.keys(localStorage).filter(k=>k.startsWith('hbt.exam.q.'))[0];return !k||JSON.parse(localStorage.getItem(k)||'[]').length===0})()", timeout=20000)
     att = exrows('Attempts')[0]
     ans = json.loads(att[19] or '{}') if len(att) > 19 else {}
     assert len(ans) == 2, att
+    assert 'exam.sync' in sent, sent          # v0.6.4: คิวที่ค้างหลายรายการส่งในคำขอเดียว
     assert not p.locator('#offBar').count()
     no_errors(c)
     c.close()

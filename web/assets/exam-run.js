@@ -54,7 +54,10 @@
   /* ---------- เรียก API ---------- */
   function sCall(action, args, opt) { return S.call(action, args, Object.assign({ api: 'exam' }, opt || {})); }                 // token นักศึกษา s
   function aCall(action, args, opt) {                                                                                         // token ผู้ทำข้อสอบ a
-    return HBT.api.call(action, args, Object.assign({ api: 'exam', token: st.att ? st.att.tok : '' }, opt || {})).catch(function (e) {
+    return HBT.api.call(action, args, Object.assign({ api: 'exam', token: st.att ? st.att.tok : '' }, opt || {})).then(function (r) {
+      st.lastOkAt = Date.now();                // v0.6.4: มีคำขอสำเร็จล่าสุดเมื่อไร (ใช้ข้ามสัญญาณ heartbeat ที่ไม่จำเป็น)
+      return r;
+    }, function (e) {
       if (e && e.code === 'E_AUTH') authLost();
       throw e;
     });
@@ -78,6 +81,7 @@
     push: function (it) { var l = Q.all(); l.push(it); Q.save(l); },
     drop: function (id) { Q.save(Q.all().filter(function (x) { return x.opId !== id; })); },
     running: false, p: null,
+    batch: true,                                         // v0.6.4: ส่งหลายรายการในคำขอเดียว (exam.sync) · ถ้าเซิร์ฟเวอร์ยังเป็นรุ่นเก่า สลับกลับเป็นทีละรายการ
     flush: function () {
       if (Q.running) return Q.p || Promise.resolve(0);
       Q.running = true;
@@ -85,6 +89,31 @@
       Q.p = (function drain() {
         var l = Q.all();
         if (!l.length) { Q.running = false; if (n) setOffline(false); return Promise.resolve(n); }
+        if (Q.batch && l.length > 1) {
+          var chunk = l.slice(0, 20);
+          return aCall('exam.sync', { items: chunk }, { write: true }).then(function (r) {
+            var stop = false;
+            ((r && r.results) || []).forEach(function (x) {
+              if (stop) return;
+              if (x.ok) {
+                Q.drop(x.opId); n++;
+                if (x.data && x.data.finished && x.data.result) st.pendingFinish = x.data.result;
+                return;
+              }
+              var c = (x.error && x.error.code) || '';
+              if (c === 'E_BUSY' || c === 'E_NETWORK' || c === 'E_AUTH') { stop = true; return; }
+              Q.drop(x.opId);
+              if (c === 'E_ATTEMPT_DONE') { Q.save([]); stop = true; }
+            });
+            if (stop || !(r && r.results && r.results.length)) { Q.running = false; if (stop) setOffline(true); return n; }
+            setOffline(false);
+            return drain();
+          }, function (e) {
+            if (e && e.code === 'E_BAD_REQUEST') { Q.batch = false; return drain(); }      // เซิร์ฟเวอร์ยังไม่รู้จัก exam.sync
+            if (e && (e.code === 'E_NETWORK' || e.code === 'E_BUSY')) setOffline(true);
+            Q.running = false; return n;
+          });
+        }
         var it = l[0];
         var call = it.type === 'goto'
           ? aCall('exam.go', { target: it.target }, { write: true, opId: it.opId })
@@ -237,7 +266,7 @@
     $('#goErr').textContent = '';
     function attempt() {
       return sCall('exam.start', { t: T }, { write: true, opId: op }).catch(function (e) {
-        if (e && e.code === 'E_BUSY' && ++n < 6) return new Promise(function (ok) { setTimeout(ok, 1200 + Math.random() * 2500); }).then(attempt);   // ช่วงคนเข้าพร้อมกันมาก ลองใหม่เอง (opId เดิม ไม่สร้างฉบับซ้ำ)
+        if (e && e.code === 'E_BUSY' && ++n < 2) return new Promise(function (ok) { setTimeout(ok, 3000 + Math.random() * 4000); }).then(attempt);   // ช่วงคนเข้าพร้อมกันมาก ลองใหม่เอง (opId เดิม ไม่สร้างฉบับซ้ำ)
         throw e;
       });
     }
@@ -531,7 +560,8 @@
     });
     st.hbTimer = setInterval(function () {
       if (!st.att || st.finished || document.hidden || st.busy) return;
-      if (Q.all().length) Q.flush(); else beat(false);
+      if (Q.all().length) Q.flush();
+      else if (!st.lastOkAt || Date.now() - st.lastOkAt > 55000) beat(false);   // v0.6.4: ส่งสัญญาณเฉพาะเมื่อไม่มีคำขออื่นเกิน ~1 นาที (การตอบข้อนับเป็นสัญญาณอยู่แล้ว)
     }, 30000);
     window.addEventListener('online', function () { setOffline(false); Q.flush(); });
     window.addEventListener('offline', function () { setOffline(true); });

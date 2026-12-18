@@ -102,6 +102,21 @@ var Pin = (function () {
     return true;
   }
 
+  /**
+   * ตรวจ PIN แบบไม่ต่อคิว lock ในกรณีปกติ (PIN ถูก และไม่มีประวัติใส่ผิดค้างอยู่)
+   *  - PIN ผิด หรือเคยผิดค้างอยู่ → เข้า lock แล้วตรวจซ้ำด้วย verify() เพื่อนับครั้งที่ผิดให้ครบแม้ยิงขนาน
+   *  - เรียกจากใน lock อยู่แล้วก็ได้ (U.lock ซ้อนกันได้)
+   */
+  function check(k, pin) {
+    k = String(k);
+    pin = validPin_(pin);
+    assertNotLocked_(k);
+    var st = failState_(k);
+    var r = Db.byId('StudentPIN', k);
+    if (r && r.hash && !(st.n > 0) && U.safeEq(hash_(k, pin, r.salt), r.hash)) return true;
+    return U.lock(function () { Db.flush(); return verify(k, pin); }, 15000);
+  }
+
   function write_(k, patch) {
     var r = Db.byId('StudentPIN', k);
     var base = { hash: '', salt: '', set_at: '', temp_hash: '', temp_salt: '', temp_expires_at: '' };
@@ -246,7 +261,7 @@ var Pin = (function () {
   }
 
   return {
-    key: key, status: status, statuses: statuses, verify: verify, setInitial: setInitial,
+    key: key, status: status, statuses: statuses, verify: verify, check: check, setInitial: setInitial,
     setWithTemp: setWithTemp, setFirst: setFirst, change: change, request: request,
     issueTemp: issueTemp, openRequestIds: openRequestIds
   };

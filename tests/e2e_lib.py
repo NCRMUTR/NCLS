@@ -52,7 +52,7 @@ def seed(as_, action, args=None):
 ADMIN = 'admin@rmutr.ac.th'
 results = []
 pw = sync_playwright().start()
-browser = pw.chromium.launch()
+browser = pw.chromium.launch(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else pw.chromium.launch()
 
 
 ALLCTX = []

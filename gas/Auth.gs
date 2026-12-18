@@ -125,7 +125,7 @@ var Auth = (function () {
     return { courseId: st.course_id, stdId: st.std_id, name: st.name };
   }
 
-  /** นักศึกษาเข้าระบบด้วยรหัสวิชา+รหัสนักศึกษา+PIN → token อายุ 2 ชม. (ใช้กับส่งงาน) · ต้องเรียกใน lock (นับ PIN ผิด) */
+  /** นักศึกษาเข้าระบบด้วยรหัสวิชา+รหัสนักศึกษา+PIN → token อายุ 2 ชม. (ใช้กับส่งงาน) · ไม่ต้องเรียกใน lock — Pin.check เข้า lock เองเฉพาะตอน PIN ผิด */
   function studentLogin(a) {
     var courseId = String(a.courseId || ''), cur = Terms.current();
     var c = Db.byId('Courses', courseId);
@@ -134,7 +134,7 @@ var Auth = (function () {
     try { std = Students.cleanId(a.stdId); } catch (e) { throw U.E('E_NOT_FOUND'); }
     var st = Students.find(courseId, std);
     if (!st) throw U.E('E_NOT_FOUND');
-    Pin.verify(Pin.key(courseId, std), a.pin);
+    Pin.check(Pin.key(courseId, std), a.pin);
     var ttl = 2 * 3600;
     return {
       token: mint('s', { c: courseId, s: std }, ttl), expiresAt: Date.now() + ttl * 1000,

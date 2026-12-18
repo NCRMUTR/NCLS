@@ -44,6 +44,30 @@
     location.replace(root() + 't/login.html' + q);
   }
 
+  /* v0.6.4: แถบ "กำลังเข้าคิว" ระหว่างรอลองใหม่เมื่อระบบไม่ว่าง (แทนหน้าจอที่ดูเหมือนค้าง) */
+  var waiting = 0, noteEl = null;
+  function queueNote(delta) {
+    waiting = Math.max(0, waiting + delta);
+    try {
+      if (!noteEl && document.body) {
+        noteEl = document.createElement('div');
+        noteEl.id = 'hbtQueue';
+        noteEl.setAttribute('role', 'status');
+        noteEl.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:92vw;' +
+          'background:#1f2937;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none';
+        noteEl.textContent = 'มีผู้ใช้งานพร้อมกันจำนวนมาก กำลังเข้าคิว… ไม่ต้องกดซ้ำ';
+        document.body.appendChild(noteEl);
+      }
+      if (noteEl) noteEl.style.display = waiting > 0 ? 'block' : 'none';
+    } catch (e) {}
+  }
+  /** รอก่อนลองใหม่: ทวีคูณ + สุ่ม (กันทุกเครื่องยิงพร้อมกันอีกรอบ) · ครั้งที่ 1 ≈ 1–2 วิ, 2 ≈ 2–4, 3 ≈ 4–8, 4 ≈ 8–12 */
+  function backoff(n) {
+    var base = Math.min(1000 * Math.pow(2, n - 1), 8000);
+    return base + Math.floor(Math.random() * Math.min(base, 4000));
+  }
+  var MAX_TRY = { E_BUSY: 5, E_NETWORK: 3 };     // ระบบไม่ว่าง = รอนานได้ (≈ 30 วิ) · เชื่อมต่อไม่ได้ = ลองสั้นๆ (≈ 6 วิ) แล้วแจ้งผู้ใช้
+
   function post(url, body) {
     return fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -75,7 +99,10 @@
         var er = (j && j.error) || {};
         throw ApiError(er.code || 'E_UNKNOWN', er.msg, er.detail);
       }).catch(function (e) {
-        if ((e.code === 'E_NETWORK' || e.code === 'E_BUSY') && n < 3) return sleep(600 * n).then(attempt);
+        if (MAX_TRY[e.code] && n < MAX_TRY[e.code] && !opt.noRetry) {
+          queueNote(+1);
+          return sleep(backoff(n)).then(function () { queueNote(-1); return attempt(); });
+        }
         throw e;
       });
     }

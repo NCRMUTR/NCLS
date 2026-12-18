@@ -397,6 +397,35 @@ var Runner = {
     return { finished: false, index: idx, timedOut: g.timedOut, answeredMap: Runner.flagMap(state, g.ans) };
   },
 
+  /**
+   * v0.6.4 ส่งหลายรายการในคำขอเดียว  a.items = [{ type:'adv'|'goto', opId, q, pos, target }] (ไม่เกิน 30)
+   * ทำทีละรายการตามลำดับ · ใช้คีย์กันซ้ำเดียวกับ exam.advance / exam.go (ส่งซ้ำแบบเดี่ยวหรือแบบชุดก็ไม่ทำสองรอบ)
+   * คืน { results: [{ opId, ok, data | error }] } · หยุดเมื่อฉบับจบแล้ว หรือเจอ E_BUSY (ที่เหลือให้เครื่องส่งใหม่)
+   */
+  sync: function (actor, a) {
+    var items = Array.isArray(a.items) ? a.items.slice(0, 30) : [];
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {}, isGo = it.type === 'goto', opId = String(it.opId || '').substring(0, 80);
+      var action = isGo ? 'exam.go' : 'exam.advance';
+      var args = isGo ? { target: it.target } : { questionId: it.q, pos: it.pos, target: it.target };
+      try {
+        var raw = U.once(actorKey_(actor) + '|' + action, opId, function () {
+          Db.flush();
+          return isGo ? Runner.go(actor, args) : Runner.advance(actor, args);
+        }).__raw;
+        var r = U.parse(raw, { ok: false, error: { code: 'E_UNKNOWN' } });
+        out.push({ opId: opId, ok: r.ok === true, data: r.data, error: r.error });
+        if (r.ok && r.data && r.data.finished) break;
+      } catch (e) {
+        var er = U.parse(U.err(e), {}).error || { code: 'E_UNKNOWN' };
+        out.push({ opId: opId, ok: false, error: er });
+        if (er.code === 'E_BUSY' || er.code === 'E_AUTH') break;
+      }
+    }
+    return { results: out };
+  },
+
   submit: function (actor) {
     var at = Runner.mine(actor);
     return { finished: true, result: Runner.finalize(at.attempt_id, 'SUBMITTED') };

@@ -239,7 +239,7 @@ var ROUTES = {
   },
   /* นักศึกษาเช็คชื่อ: checkIn ล็อกเองภายในฟังก์ชัน (ตรวจก่อนล็อก แล้วเขียนใต้ล็อก) จึงไม่ใส่ lock:true */
   'asg.resolve': { auth: 'none', fn: function (a) { return Assignments.resolve(a); } },
-  'stu.login':   { auth: 'none', lock: true, fn: function (a) { return Auth.studentLogin(a); } },
+  'stu.login':   { auth: 'none', fn: function (a) { return Auth.studentLogin(a); } },
   /* ส่งงาน (token นักศึกษา) — แก้ข้อมูลทั้งหมดอยู่ใน lock · stu.upload ส่งไฟล์ขึ้น Drive นอก lock แล้วค่อยล็อกตอนบันทึก */
   'stu.tasks':       { auth: 'student', fn: function (a, s) { return Assignments.stuTasks(s); } },
   'stu.task':        { auth: 'student', fn: function (a, s) { return Assignments.stuTask(s, a); } },

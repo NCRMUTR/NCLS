@@ -125,9 +125,10 @@
     function go() {
       n++;
       return HBT.api.call(action, args).catch(function (e) {
-        if ((e.code === 'E_BUSY' || e.code === 'E_NETWORK') && n < 8) {
+        // HBT.api.call ลองใหม่เองแล้ว (ระบบไม่ว่าง 5 ครั้ง รอแบบทวีคูณ+สุ่ม) · ที่นี่ลองซ้ำอีกไม่กี่รอบ ไม่ให้คิวซ้อนกันมากเกิน
+        if ((e.code === 'E_BUSY' || e.code === 'E_NETWORK') && n < 3) {
           $('#err').textContent = 'กำลังรอคิว… (ครั้งที่ ' + (n + 1) + ') — ห้องเช็คชื่อพร้อมกันหลายคน อย่าปิดหน้านี้';
-          return sleep(900 * Math.min(n, 4) + Math.random() * 2000).then(go);
+          return sleep(3000 + Math.random() * 4000).then(go);
         }
         throw e;
       });

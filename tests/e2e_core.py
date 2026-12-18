@@ -359,6 +359,38 @@ def _():
     no_errors(c)
     c.close()
 
+
+@case('v0.6.4 ระบบไม่ว่าง (E_BUSY) ติดกัน 3 ครั้ง: ขึ้นแถบ "กำลังเข้าคิว" แล้วลองใหม่เองจนสำเร็จ · แถบหายเมื่อเสร็จ · บันทึกครั้งเดียว')
+def _():
+    c = Ctx()
+    p = c.page
+    c.login_as(ADMIN, 'ผู้ดูแล', to='/a/users.html')
+    p.wait_for_selector('#listBox table')
+    state = {'n': 0}
+
+    def handler(route):
+        data = route.request.post_data or ''
+        if '"user.upsert"' in data:
+            state['n'] += 1
+            if state['n'] <= 3:
+                route.fulfill(status=200, content_type='application/json', body='{"ok":false,"error":{"code":"E_BUSY","msg":"busy"}}')
+                return
+        route.continue_()
+    p.route('**/api', handler)
+    p.click('#addBtn')
+    p.fill('#ue', 'busy@rmutr.ac.th')
+    p.fill('#un', 'Busy')
+    p.click('#saveBtn')
+    p.wait_for_selector('#hbtQueue', state='visible', timeout=5000)
+    assert 'เข้าคิว' in p.inner_text('#hbtQueue')
+    p.wait_for_selector('tr[data-email="busy@rmutr.ac.th"]', timeout=30000)
+    p.wait_for_selector('#hbtQueue', state='hidden', timeout=5000)
+    assert state['n'] == 4, state
+    rows = [r for r in get('/__rows?sheet=Users') if r[0] == 'busy@rmutr.ac.th']
+    assert len(rows) == 1, rows
+    no_errors(c)
+    c.close()
+
 # ---------------------------------------------------------------------------------------------
 print('\nตั้งค่าระบบ (admin)')
 
